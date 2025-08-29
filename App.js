@@ -1,10 +1,10 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { View, StyleSheet } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, StyleSheet, Platform } from 'react-native';
 import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
-import * as SplashScreen from 'expo-splash-screen';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import LottieView from 'lottie-react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -19,6 +19,20 @@ import { MarketDataProvider } from '@/context/MarketDataContext';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
+
+function LottieSplash() {
+  return (
+    <View style={styles.container}>
+      <LottieView
+        source={require('./assets/splash.json')}
+        autoPlay
+        loop
+        style={styles.animation}
+        resizeMode="cover"
+      />
+    </View>
+  );
+}
 
 function Tabs() {
   return (
@@ -52,63 +66,65 @@ function AppNav() {
   );
 
   return (
-    <NavigationContainer theme={navTheme}>
+    <View style={styles.root}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack.Navigator
-        screenOptions={{
-          headerStyle: { backgroundColor: navTheme.colors.card },
-          headerTintColor: navTheme.colors.text,
-        }}
-      >
-        <Stack.Screen name="Root" component={Tabs} options={{ title: 'Stocks App', headerRight: HeaderToggle }} />
-        <Stack.Screen name="ViewAll" component={ViewAllScreen} options={{ title: 'View All', headerRight: HeaderToggle }} />
-        <Stack.Screen name="Product" component={ProductScreen} options={{ title: 'Details', headerRight: HeaderToggle }} />
-        <Stack.Screen name="WatchlistDetail" component={WatchlistDetailScreen} options={{ title: 'Watchlist', headerRight: HeaderToggle }} />
-      </Stack.Navigator>
-    </NavigationContainer>
+
+      <NavigationContainer theme={navTheme}>
+        <Stack.Navigator
+          screenOptions={{
+            headerStyle: { backgroundColor: navTheme.colors.card },
+            headerTintColor: navTheme.colors.text,
+            contentStyle: { backgroundColor: navTheme.colors.background },
+            headerStatusBarHeight: Platform.OS === 'android' ? 0 : undefined,
+          }}
+        >
+          <Stack.Screen
+            name="Root"
+            component={Tabs}
+            options={{ title: 'Stocks App', headerRight: HeaderToggle }}
+          />
+          <Stack.Screen
+            name="ViewAll"
+            component={ViewAllScreen}
+            options={{ title: 'View All', headerRight: HeaderToggle }}
+          />
+          <Stack.Screen
+            name="Product"
+            component={ProductScreen}
+            options={{ title: 'Details', headerRight: HeaderToggle }}
+          />
+          <Stack.Screen
+            name="WatchlistDetail"
+            component={WatchlistDetailScreen}
+            options={{ title: 'Watchlist', headerRight: HeaderToggle }}
+          />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </View>
   );
 }
 
 export default function App() {
-  const [showLottie, setShowLottie] = useState(true);
+  const navigationRef = useRef(null);
+  const [isSplashVisible, setIsSplashVisible] = useState(true);
 
   useEffect(() => {
-    (async () => {
-      try { await SplashScreen.preventAutoHideAsync(); } catch {}
-      try { await SplashScreen.hideAsync(); } catch {}
-      setShowLottie(true);
-    })();
-  }, []);
-
-  useEffect(() => {
-    const t = setTimeout(() => setShowLottie(false), 1800);
+    const t = setTimeout(() => setIsSplashVisible(false), 3000);
     return () => clearTimeout(t);
   }, []);
-
-  const onAnimFinish = useCallback(() => setShowLottie(false), []);
 
   return (
     <ThemeProvider>
       <MarketDataProvider>
-        <View style={styles.root}>
-          {/* Lottie splash overlay */}
-          {showLottie && (
-            <>
-              <StatusBar hidden />
-              <View style={styles.splash}>
-                <LottieView
-                  source={require('./assets/splash.json')}
-                  autoPlay
-                  loop={false}
-                  onAnimationFinish={onAnimFinish}
-                  style={{ width: 240, height: 240 }}
-                />
-              </View>
-            </>
-          )}
-          
-          <AppNav />
-        </View>
+        <SafeAreaProvider>
+          {/* iOS gets top inset; Android does NOT (to avoid double spacing) */}
+          <SafeAreaView
+            style={styles.safeRoot}
+            edges={Platform.OS === 'ios' ? ['top', 'left', 'right'] : ['left', 'right']}
+          >
+            {isSplashVisible ? <LottieSplash /> : <AppNav ref={navigationRef} />}
+          </SafeAreaView>
+        </SafeAreaProvider>
       </MarketDataProvider>
     </ThemeProvider>
   );
@@ -116,11 +132,15 @@ export default function App() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  splash: {
-    ...StyleSheet.absoluteFillObject,
+  safeRoot: { flex: 1 },
+  container: {
+    flex: 1,
     backgroundColor: '#0d1117',
     alignItems: 'center',
     justifyContent: 'center',
-    zIndex: 10,
+  },
+  animation: {
+    width: 220,
+    height: 220,
   },
 });

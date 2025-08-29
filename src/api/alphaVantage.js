@@ -68,7 +68,7 @@ async function call(fn, params = {}, ttlMs = 5 * 60 * 1000, opts = {}) {
     } catch (e) {
       if (e?.isRateLimit && fastOnRateLimit) {
         e.message =
-          "API limit reached (Alpha Vantage free tier). Please try again in ~1 minute.";
+          "API limit reached (Alpha Vantage free tier). Please wait for next day to have a look";
         throw e;
       }
       if (i === retries) throw e;
